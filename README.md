@@ -8,4 +8,17 @@ A small multi-agent pipeline built on [LangGraph](https://github.com/langchain-a
 
 Its main purpose is to show, reproducibly, **what happens when one agent fails**.
 
-Status: work in progress. The pipeline and its demo are being added step by step.
+## Status
+
+Work in progress.
+
+- [x] project skeleton
+- [x] agent contract, data models and error types
+- [ ] deterministic offline agents
+- [ ] the planner, parallel workers and judge graph
+- [ ] fault injection and tests for failure handling
+- [ ] crash and resume from a checkpoint
+- [ ] run tracing and showcase scenarios
+- [ ] Claude-backed agents
+- [ ] command-line demo
+- [ ] sample output and project layout in this README
