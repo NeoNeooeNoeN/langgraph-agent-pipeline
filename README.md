@@ -66,6 +66,39 @@ continues the run.
 The planner and the judge only get layer 1. Without a plan or a verdict there is
 nothing useful to continue with, so if either stays broken the run stops.
 
+## Behaviour worth knowing
+
+Each of these was checked against LangGraph 1.2.25. All are pinned by a test, except
+the shutdown race (it depends on timing) and the remark about async nodes (this project
+does not use them).
+
+- **An error handler must route onward itself.** The handler replaces the failed
+  worker, and the worker's edge to the judge only fires when the worker succeeds.
+  Without `goto=JUDGE`, a run in which *every* worker fails ends silently with no
+  verdict. See `test_run_still_ends_with_a_verdict_when_every_worker_fails`.
+- **An error handler receives every exception**, including plain bugs. This one
+  re-raises anything that is not an `AgentError`, so a `KeyError` in worker code
+  still fails the run loudly.
+- **A running sibling of a failed worker is not interrupted** in a synchronous graph:
+  the run waits for it and then raises. Whether its result still reaches the checkpoint
+  is a race inside LangGraph's shutdown: results of siblings that finished *before* the
+  failure are saved, one that finishes during the shutdown may be lost and is then run
+  again on resume. (With async nodes and `ainvoke`, LangGraph cancels the siblings
+  instead. This project uses sync nodes.)
+- **The judge cannot approve missing work.** The judge is a model and may be generous,
+  so the judge node caps the decision at `partial` whenever a worker failed, and skips
+  the judge call entirely when every worker failed.
+- **State is plain JSON-style data** (`TypedDict`s of strings and lists). That lets any
+  checkpointer save and reload it, even with LangGraph's strict loading that refuses
+  custom classes.
+- **Where a run fails decides what a resume repeats.** LangGraph checkpoints after every
+  step. A resume after a planner failure runs everything; after a worker failure, that
+  worker, any sibling whose result was not saved, and the judge; after a judge failure,
+  only the judge.
+- **A new task on a used thread starts clean.** State outlives a run when you reuse a
+  `thread_id`, so the planner resets `results` and `verdict` together with the plan.
+  Otherwise a second run that stops early would still show the first run's verdict.
+
 ## Use it from code
 
 ```python
@@ -100,7 +133,7 @@ Work in progress.
 - [x] deterministic offline agents
 - [x] the planner, parallel workers and judge graph
 - [x] fault injection and tests for failure handling
-- [ ] crash and resume from a checkpoint
+- [x] crash and resume from a checkpoint
 - [ ] run tracing and showcase scenarios
 - [ ] Claude-backed agents
 - [ ] command-line demo
